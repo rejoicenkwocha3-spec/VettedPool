@@ -11,9 +11,18 @@ const HERO_LINKS = [
 ];
 export const dynamic = "force-dynamic";
 export default async function Home() {
-  let live: typeof ROLES = ROLES;
-  try { const { data } = await (await createClient()).from("vp_roles").select("slug,title,rate_min,rate_max").eq("status", "open").order("created_at", { ascending: false }).limit(3);
-    if (data?.length) live = data.map((r: any, i: number) => ({ slug: r.slug || r.title, title: r.title, rate: `$${r.rate_min}${r.rate_max && r.rate_max !== r.rate_min ? `–$${r.rate_max}` : ""}/hr`, hired: ROLES[i]?.hired ?? 12 })); } catch {}
+  let live: { slug: string; title: string; rate: string; sub: string }[] = ROLES.slice(0, 3).map((r) => ({ slug: r.slug, title: r.title, rate: r.rate, sub: "Open role" }));
+  let stats: [string, string, string][] = [["—", "", "Average role rate"], ["—", "", "Open roles"], ["—", "", "Fields covered"]];
+  try {
+    const { data } = await (await createClient()).from("vp_roles").select("slug,title,category,rate_min,rate_max").eq("status", "open").order("created_at", { ascending: false });
+    if (data?.length) {
+      const fmt = (r: any) => `$${r.rate_min}${r.rate_max && r.rate_max !== r.rate_min ? `–$${r.rate_max}` : ""}/hr`;
+      live = data.slice(0, 3).map((r: any) => ({ slug: r.slug || r.title, title: r.title, rate: fmt(r), sub: r.category || "Open role" }));
+      const mids = data.filter((r: any) => r.rate_min).map((r: any) => (r.rate_min + (r.rate_max || r.rate_min)) / 2);
+      const avg = mids.length ? Math.round(mids.reduce((x: number, y: number) => x + y, 0) / mids.length) : 0;
+      stats = [[avg ? `$${avg}` : "—", "/hr", "Average role rate"], [String(data.length), "", "Open roles"], [String(new Set(data.map((r: any) => r.category).filter(Boolean)).size), "", "Fields covered"]];
+    }
+  } catch {}
   return (
     <main>
       <section className="container-x grid min-h-[620px] gap-12 py-16 lg:grid-cols-2 lg:items-end lg:py-24">
@@ -32,13 +41,13 @@ export default async function Home() {
         <div className="container-x grid gap-12 py-16 lg:grid-cols-2 lg:py-24">
           <div className="flex flex-col justify-between gap-16"><div className="text-xl">Experts</div>
             <div className="space-y-8">
-              {[["$143", "/hr", "Average contracted rate"], ["852k", "", "Roles created"], ["$4M+", "", "Daily payouts"]].map(([v, u, l]) => (
+              {stats.map(([v, u, l]) => (
                 <div key={l} className="border-b border-white/15 pb-6 last:border-0"><div className="text-6xl font-light md:text-7xl">{v}<span className="text-3xl">{u}</span></div><div className="mt-1 text-lg text-white/70">{l}</div></div>))}
             </div></div>
           <div className="self-end rounded-2xl bg-black/20 p-6 backdrop-blur">
             <div className="mb-4 text-white/80">Latest roles</div>
             {live.slice(0, 3).map((r) => (
-              <div key={r.slug} className="flex justify-between gap-4 border-t border-white/15 py-5"><div><div className="text-xl">{r.title}</div><div className="mt-1 text-white/60">{r.hired} recently hired</div></div><div className="whitespace-nowrap text-lg">{r.rate}</div></div>))}
+              <div key={r.slug} className="flex justify-between gap-4 border-t border-white/15 py-5"><div><div className="text-xl">{r.title}</div><div className="mt-1 text-white/60">{r.sub}</div></div><div className="whitespace-nowrap text-lg">{r.rate}</div></div>))}
             <Link href="/signup?type=expert" className="mt-4 inline-block rounded-lg border border-white/30 px-5 py-3 hover:bg-white/10">View all roles</Link>
           </div>
         </div>
