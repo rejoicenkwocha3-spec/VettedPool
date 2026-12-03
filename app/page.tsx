@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ROLES, NEWS } from "@/lib/data";
 import Leaderboards from "@/components/Leaderboard";
+import { createClient } from "@/lib/supabase/server";
 
 const HERO_LINKS = [
   ["Find work", "Join our network of vetted experts solving AI challenges", "/signup?type=expert"],
@@ -8,7 +9,11 @@ const HERO_LINKS = [
   ["Build evals", "Evaluate AI against professional standards", "/enterprise"],
   ["Sell data", "Monetize your business data", "/enterprise#data"],
 ];
-export default function Home() {
+export const dynamic = "force-dynamic";
+export default async function Home() {
+  let live: typeof ROLES = ROLES;
+  try { const { data } = await (await createClient()).from("vp_roles").select("slug,title,rate_min,rate_max").eq("status", "open").order("created_at", { ascending: false }).limit(3);
+    if (data?.length) live = data.map((r: any, i: number) => ({ slug: r.slug || r.title, title: r.title, rate: `$${r.rate_min}${r.rate_max && r.rate_max !== r.rate_min ? `–$${r.rate_max}` : ""}/hr`, hired: ROLES[i]?.hired ?? 12 })); } catch {}
   return (
     <main>
       <section className="container-x grid min-h-[620px] gap-12 py-16 lg:grid-cols-2 lg:items-end lg:py-24">
@@ -32,7 +37,7 @@ export default function Home() {
             </div></div>
           <div className="self-end rounded-2xl bg-black/20 p-6 backdrop-blur">
             <div className="mb-4 text-white/80">Latest roles</div>
-            {ROLES.slice(0, 3).map((r) => (
+            {live.slice(0, 3).map((r) => (
               <div key={r.slug} className="flex justify-between gap-4 border-t border-white/15 py-5"><div><div className="text-xl">{r.title}</div><div className="mt-1 text-white/60">{r.hired} recently hired</div></div><div className="whitespace-nowrap text-lg">{r.rate}</div></div>))}
             <Link href="/signup?type=expert" className="mt-4 inline-block rounded-lg border border-white/30 px-5 py-3 hover:bg-white/10">View all roles</Link>
           </div>
